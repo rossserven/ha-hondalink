@@ -23,6 +23,14 @@ DOOR_KEYS = ["firstRowDriver", "firstRowPassenger", "secondRowDriver", "secondRo
 WINDOW_KEYS = ["frontWindowDR", "frontWindowAS", "rearWindowRR", "rearWindowRL"]
 
 
+def _tire_pressure_low(body: dict[str, Any]) -> bool | None:
+    # AcuraLink drops warningLamps.data once no lamp is lit, so fall back to off
+    # whenever the car is still reporting tire data.
+    if get_path(body, "warningLamps.data") is None and get_path(body, "tireStatus") is None:
+        return None
+    return any(lamp.get("lampName") == "PUNCTURE_LAMP" for lamp in active_warning_lamps(body))
+
+
 BINARY_SENSORS: tuple[HondaLinkBinarySensorDescription, ...] = (
     HondaLinkBinarySensorDescription(
         key="any_door_open",
@@ -68,9 +76,7 @@ BINARY_SENSORS: tuple[HondaLinkBinarySensorDescription, ...] = (
         key="tire_pressure_low",
         translation_key="tire_pressure_low",
         device_class=BinarySensorDeviceClass.PROBLEM,
-        value_fn=lambda body: any(lamp.get("lampName") == "PUNCTURE_LAMP" for lamp in active_warning_lamps(body))
-        if get_path(body, "warningLamps.data") is not None
-        else None,
+        value_fn=_tire_pressure_low,
     ),
     HondaLinkBinarySensorDescription(
         key="maintenance_due",
